@@ -12,6 +12,9 @@ def gf(msg, d=None):
   while True:
     try:
       s = input(p).strip()
+    except EOFError:
+      raise SystemExit(0)
+    try:
       if s == "" and d is not None:
         return pnum(str(d))
       return pnum(s)
@@ -22,6 +25,9 @@ def gf_opt(msg):
   while True:
     try:
       s = input(msg + ": ").strip()
+    except EOFError:
+      return None
+    try:
       if s == "":
         return None
       return pnum(s)
@@ -39,7 +45,10 @@ def gi(msg, d=None):
   return int(round(gf(msg, d)))
 
 def pause():
-  input("[EXE] pour voir la suite...")
+  try:
+    input("[EXE] pour voir la suite...")
+  except EOFError:
+    pass
 
 def fp(x, d=2):
   return ("{:." + str(d) + "f}%").format(x * 100.0)
@@ -108,8 +117,10 @@ def analyser_serie_et_change():
     print("\nAjouter un benchmark ?")
     print("Saisissez Rb1 (%) ou EXE vide=passer")
     b1 = gp_opt("Perf. Bmk periode 1")
-    rp2 = [(1+rp1[i])*(1+rfx[i])-1 for i in range(n)]
+    rp2 = [round((1+rp1[i])*(1+rfx[i])-1, 4) for i in range(n)]
     cp1, cp2 = cum(rp1), cum(rp2)
+    print("Perfs converties arrondies a 2 dec. (methode du cours) :")
+    print("les cumules sont chaines sur ces valeurs arrondies.")
     ap1, ap2 = (1+cp1)**(1/n)-1, (1+cp2)**(1/n)-1
 
     if b1 is None:
@@ -121,7 +132,7 @@ def analyser_serie_et_change():
       tbl(["P", "Rp1", "R_FX", "Rp2"], r_out)
     else:
       rb1 = [b1] + [gp("Perf. Bmk periode " + str(i+1)) for i in range(1, n)]
-      rb2 = [(1+rb1[i])*(1+rfx[i])-1 for i in range(n)]
+      rb2 = [round((1+rb1[i])*(1+rfx[i])-1, 4) for i in range(n)]
       cb1, cb2 = cum(rb1), cum(rb2)
       ab1, ab2 = (1+cb1)**(1/n)-1, (1+cb2)**(1/n)-1
       r_p = [["P"+str(i+1), fp(rp1[i]), fp(rb1[i]), fp(rp2[i]), fp(rb2[i])] for i in range(n)]
@@ -207,10 +218,12 @@ def solve_tri(v0, vt, fs, ws):
 
 def evaluer_fonds_et_flux():
   print("\n--- TWR, PARTS/VL, DIETZ & TRI ---")
-  print("Les valeurs Vt incluent-elles")
+  print("Les valeurs Vt sont-elles AVANT")
   print("le flux externe du jour ?")
-  print("1. Non (systeme comptable)")
-  print("2. Oui (systeme du gerant)")
+  print("1. Oui : Vt avant flux (cas du")
+  print("   tableau : V 30/11 = 1 200 000")
+  print("   avant l'apport de 1 000 000)")
+  print("2. Non : Vt apres flux du jour")
   conv = gi("Convention", 1)
   print("\nSaisissez V0, F0, V1, F1...")
   print("(Flux >0 entree, <0 sortie, 0=aucun)")
@@ -244,6 +257,7 @@ def evaluer_fonds_et_flux():
   print("\nTableau TWR, Parts et VL :")
   tbl(["t", "TWR", "Parts", "VL"], rows)
   print("TWR cumule total =", fp(twr_tot, 3))
+  print("Arrondi QCM : TWR =", fp(round(twr_tot, 4), 2))
 
   nz = [(i, fs[i]) for i in range(len(fs)) if fs[i] != 0]
   sf = sum([x[1] for x in nz])
@@ -267,6 +281,14 @@ def evaluer_fonds_et_flux():
       tri = solve_tri(vc[0], vc[-1], fls, ws)
       print("Dietz modifie (MDR)=", fp(mdr, 3))
       print("TRI sur la periode =", fp(tri, 3))
+      print("Arrondi QCM : SDR =", fp(round(sdr, 4), 2),
+            "| MDR =", fp(round(mdr, 4), 2))
+      if tri < twr_tot:
+        print("TRI < TWR : l'apport a precede une baisse.")
+      elif tri > twr_tot:
+        print("TRI > TWR : l'apport a precede une hausse.")
+      else:
+        print("TRI = TWR : pas d'effet de timing des flux.")
 
   print("\nAjuster le TWR pour frais annuels ?")
   f_ann = gp_opt("Frais f (EXE vide=passer)")
@@ -332,10 +354,12 @@ def analyser_portefeuille_attribution():
     return
 
   print("\nSaisissez le benchmark (Wb=0 si absent)")
+  print("Pour chaque classe : Wb puis Rb.")
+  print("Si Wb=0, laissez Rb vide (= Rp).")
   wb, rb = [], []
   for i in range(n):
     w = gp("Poids Bmk " + noms[i] + " Wb", 0)
-    r = gp("Perf. Bmk " + noms[i] + " Rb", 0) if w != 0 else rp[i]
+    r = gp("Perf. Bmk " + noms[i] + " Rb", round(rp[i] * 100.0, 2))
     wb.append(w); rb.append(r)
   rtb = sum([wb[i] * rb[i] for i in range(n)])
 
@@ -365,12 +389,16 @@ def analyser_portefeuille_attribution():
   rows2.append(["Tot", fp(sa,3), fp(ss2,3), fp(sa+ss2,3)])
   rows3.append(["Tot", fp(sa,2), fp(ss3,2), fp(si,2), fp(sa+ss3+si,2)])
 
-  print("\nAttribution (modele a 2 effets) :")
+  print("\nAttribution (modele a 2 effets, celui du cours) :")
+  print("Alloc = Brinson-Fachler, Selec = poids Ptf.")
   tbl(["Cl", "Alloc", "Selec", "Tot"], rows2)
   print("RP=", fp(rtp,3), "| RB=", fp(rtb,3))
   print("Ecart total =", fp(rtp - rtb, 3))
+  print("Pour chainer 2 periodes : menu 4, avec RP, RB,")
+  print("Alloc et Selec de chaque periode.")
   pause()
-  print("\nAttribution (modele a 3 effets) :")
+  print("\nAttribution (modele a 3 effets, BHB) :")
+  print("Selec = poids Bmk, + effet Interaction.")
   tbl(["Cl", "A", "S", "I", "Tot"], rows3)
 
 # 4. CHAINAGE CONTRIBUTIONS & GRAP
@@ -443,6 +471,8 @@ def calculer_hedge_change():
   f0 = gf("Taux forward marche F0")
   s0 = gf("Taux spot debut S0")
   s1 = gf("Taux spot fin S1")
+  print("iH = taux de la devise de base (ex : EUR),")
+  print("iL = taux de la devise locale (ex : USD).")
   ih = gp("Taux monetaire dev. hedgee iH")
   il = gp("Taux monetaire dev. locale iL")
   y = gf("Fraction d'annee y", "30/360")
@@ -516,6 +546,43 @@ def decomposer_titre_et_frais():
     print("Si perf nette -> Brute =", fp(rb, 3))
     print("Si perf brute -> Nette =", fp(rn, 3))
 
+# 7. RATIOS DE RISQUE
+def ratios_risque():
+  print("\n--- RATIOS DE RISQUE ---")
+  print("1. Sharpe / Information Ratio / TE")
+  print("2. Jensen (alpha) et beta")
+  c = gi("Votre choix", 1)
+  if c == 1:
+    rp = gp("Perf. portefeuille Rp")
+    rf = gp_opt("Taux sans risque Rf")
+    sg = gp_opt("Volatilite portefeuille sigma_p")
+    if rf is not None and sg:
+      print("Sharpe = (Rp-Rf)/sigma_p =", fn((rp - rf) / sg, 3))
+    else:
+      print("Sharpe : il manque Rf ou sigma_p.")
+    rb = gp_opt("Perf. benchmark Rb")
+    te = gp_opt("Tracking error TE")
+    if rb is not None and te:
+      print("Exces de perf. (Rp-Rb) =", fp(rp - rb, 3))
+      print("Information Ratio =", fn((rp - rb) / te, 3))
+      print("Rappel : pour un gerant actif, c'est l'IR")
+      print("qui compte, pas le Sharpe seul.")
+    else:
+      print("IR : il manque Rb ou TE.")
+  elif c == 2:
+    rp = gp("Perf. portefeuille Rp")
+    rf = gp("Taux sans risque Rf")
+    rm = gp("Perf. marche / benchmark Rm")
+    bt = gf_opt("Beta (EXE vide=calcul cov/var)")
+    if bt is None:
+      cv = gf("Covariance Rp,Rm (en decimal, ex: 0,004)")
+      vr = gf("Variance Rm (en decimal, ex: 0,01)")
+      bt = cv / vr if vr != 0 else 0
+      print("Beta = cov/var =", fn(bt, 3))
+    al = rp - (rf + bt * (rm - rf))
+    print("Alpha de Jensen =", fp(al, 3))
+    print("Alpha > 0 : surperformance ajustee du risque.")
+
 def main():
   while True:
     print("\n=== ANALYSE DE PERFORMANCE M222 ===")
@@ -531,6 +598,8 @@ def main():
     print("   (forward, taux d'interet et XCB)")
     print("6. Decomposer un titre ou des frais")
     print("   (actions, obligations, brut/net)")
+    print("7. Ratios de risque (Sharpe, IR,")
+    print("   Jensen, tracking error, beta)")
     print("0. Quitter")
     c = gi("Votre choix", 0)
     if c == 0:
@@ -547,6 +616,8 @@ def main():
       calculer_hedge_change()
     elif c == 6:
       decomposer_titre_et_frais()
+    elif c == 7:
+      ratios_risque()
     pause()
 
 if __name__ == "__main__":

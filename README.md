@@ -1,1 +1,62 @@
 # analyse_perf
+
+Solveur Python pour l'examen d'analyse de performance (Master 222, Dauphine).
+Un seul fichier : `analyse_perf.py`. Python standard uniquement (`math`),
+compatible NumWorks (MicroPython).
+
+## Injection sur la NumWorks
+
+1. Brancher la calculatrice en USB.
+2. Aller sur [my.numworks.com/python](https://my.numworks.com/python).
+3. Glisser `analyse_perf.py` dans « Mes scripts ».
+4. Sur la calculatrice : application Python → ouvrir le script → Exécuter.
+
+**Attention mode examen :** si le professeur impose le mode examen,
+l'activation efface les scripts Python, y compris celui-ci. Dans ce cas
+le programme sert à réviser et à s'entraîner ce soir, pas en salle.
+Demander au professeur avant l'examen si le mode examen est exigé.
+
+## Quel menu pour quel exercice
+
+| Menu | À utiliser pour |
+| --- | --- |
+| 1. Valeurs, change & perfs | Taux EUR/USD (variation absolue, taux de variation, coefficient multiplicateur, indice-chaîne), conversion de perfs Euro ↔ Dollar, cumul, annualisation, écarts arithmétique / géométrique |
+| 2. Fonds avec flux | TWR, parts / VL, Dietz simple et modifié, TRI (MWR), frais brut/net |
+| 3. Portefeuille & attribution | Poids, poches, contributions, attribution Brinson-Fachler (2 effets, celle du cours) et Brinson-Hood-Beebower (3 effets) |
+| 4. Chaînage multi-périodes | Chaînage GRAP des effets d'attribution sur N périodes, chaînage des contributions |
+| 5. Perf. hedgée | Couverture de change : forward, taux d'intérêt, cross-currency basis |
+| 6. Titres & frais | Action (PR / DY / TR), obligation (CPR / IR / TR), frais brut ↔ net |
+| 7. Ratios de risque | Sharpe, Information Ratio, tracking error, alpha de Jensen, bêta |
+
+## Conventions de saisie
+
+- Les performances et les taux s'entrent **en %** (ex. `10` pour 10 %), sauf le
+  bêta qui s'entre en nombre simple (ex. `1,2`).
+- La virgule française est acceptée (`-3,47` comme `-3.47`), ainsi que les
+  fractions (`31/92`).
+- Laisser vide + EXE = valeur par défaut affichée entre crochets, ou fin
+  de liste.
+- Menu 2 : saisir le flux à la date de valorisation, investi après celle-ci
+  (cas du tableau : V 30/11 = 1 200 000 € avant l'apport de 1 000 000 €).
+- Menu 3 : pour chaque classe du benchmark, saisir Wb **puis** Rb, même si
+  Wb = 0 (dans ce cas laisser Rb vide, il prend Rp par défaut).
+- Menu 1 : les perfs converties sont arrondies à 2 décimales avant chaînage,
+  comme dans les tableaux du cours.
+
+## Vérifié le 9 décembre 2026
+
+Sur les exercices du cours (photos) :
+
+- Change EUR/USD : indice final 0,9286, perfs Dollar 12,75 % / −11,27 % /
+  −7,86 %, cumul Euro −0,73 %, écart géométrique cumulé −0,73 %.
+  Écart géométrique année 1 = −1,79 % (le document manuscrit porte −1,73 %,
+  qui est une erreur de recopie).
+- Exercice 1 : TWR +6,25 %, Dietz simple −3,47 %, Dietz modifié −3,89 %,
+  TRI −3,88 %.
+- Brinson période 1 : allocation −0,13 %, sélection +1,20 %, total +1,07 %.
+  Période 2 : allocation −0,23 %, sélection −0,23 %, total −0,46 %.
+- Chaînage GRAP périodes 1+2 : allocation −0,39 %, sélection +0,79 %,
+  total +0,41 %.
+- Hedge ICE BofAML US Treasury : performance hedgée −1,15 % par les deux
+  méthodes (forward et taux d'intérêt) — le +5,09 % de la synthèse
+  NotebookLM est faux, ne pas l'apprendre.
