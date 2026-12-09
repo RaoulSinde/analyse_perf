@@ -2,7 +2,9 @@
 # Extrait de analyse_perf.py (Master 222, Dauphine).
 # Script autonome : aucune importation d'un autre module,
 # les fonctions utilitaires sont incluses dans ce fichier.
-# Injection NumWorks : my.numworks.com/python, glisser ce fichier.
+# MicroPython (NumWorks) : aucune entree vide, on tape
+# toujours un nombre ; les series demandent d'abord
+# leur nombre d'elements. Injection : my.numworks.com/python.
 
 import math
 
@@ -13,46 +15,56 @@ def pnum(s):
     return float(a[0]) / float(a[1])
   return float(s)
 
-def gf(msg, d=None):
-  p = msg + (" [{}]: ".format(d) if d is not None else ": ")
-  while True:
-    try:
-      s = input(p).strip()
-    except EOFError:
-      raise SystemExit(0)
-    try:
-      if s == "" and d is not None:
-        return pnum(str(d))
-      return pnum(s)
-    except Exception:
-      print("Erreur : entrez un nombre valide.")
-
-def gf_opt(msg):
+def gf(msg):
+  # Un nombre est toujours exige : sur NumWorks, EXE vide ne marche pas.
   while True:
     try:
       s = input(msg + ": ").strip()
     except EOFError:
-      return None
+      raise SystemExit(0)
     try:
-      if s == "":
-        return None
       return pnum(s)
     except Exception:
-      print("Erreur : entrez un nombre valide.")
+      print("Erreur : entrez un nombre.")
 
-def gp(msg, d=None):
-  return gf(msg + " (%)", d) / 100.0
+def gp(msg):
+  return gf(msg + " (%)") / 100.0
 
-def gp_opt(msg):
-  v = gf_opt(msg + " (%)")
+def gi(msg):
+  return int(round(gf(msg)))
+
+def gdef(msg, d):
+  # Valeur par defaut explicite : 1=garder, 0=saisir.
+  print(msg + " [defaut " + str(d) + "]")
+  if gi("1=garder, 0=saisir") == 1:
+    return pnum(str(d))
+  return gf(msg)
+
+def gpdef(msg, d):
+  return gdef(msg + " (%)", d) / 100.0
+
+def gfo(msg):
+  # Valeur optionnelle : 1=connue, 0=absente.
+  if gi(msg + " ? 1=oui, 0=non") == 1:
+    return gf(msg)
+  return None
+
+def gpo(msg):
+  v = gfo(msg + " (%)")
   return None if v is None else v / 100.0
 
-def gi(msg, d=None):
-  return int(round(gf(msg, d)))
+def gnom(msg):
+  # Nom non vide (EXE vide ne marche pas sur NumWorks).
+  while True:
+    s = input(msg + ": ").strip()
+    if s != "":
+      return s
+    print("Nom obligatoire.")
 
 def pause():
+  # Sur NumWorks, il faut taper quelque chose : 1 puis EXE.
   try:
-    input("[EXE] pour voir la suite...")
+    input("1 puis EXE pour continuer : ")
   except EOFError:
     pass
 
@@ -104,21 +116,17 @@ def evaluer_fonds_et_flux():
   print("   tableau : V 30/11 = 1 200 000")
   print("   avant l'apport de 1 000 000)")
   print("2. Non : Vt apres flux du jour")
-  conv = gi("Convention", 1)
+  conv = gi("Convention (1 ou 2)")
   print("\nSaisissez V0, F0, V1, F1...")
   print("(Flux >0 entree, <0 sortie, 0=aucun)")
-  print("Laissez V vide + EXE apres la fin.")
+  nd = gi("Nombre de dates")
   vs, fs = [], []
-  while True:
-    i = len(vs)
-    v = gf_opt("Date t" + str(i) + " - Valeur V" + str(i))
-    if v is None:
-      break
-    f = gf("Date t" + str(i) + " - Flux F" + str(i), 0)
-    vs.append(v); fs.append(f)
+  for i in range(nd):
+    vs.append(gf("Date t" + str(i) + " - Valeur V" + str(i)))
+    fs.append(gf("Date t" + str(i) + " - Flux F" + str(i) + " (0 si aucun)"))
   if len(vs) < 2:
     return
-  vl0 = gf("VL de depart VL0", 100)
+  vl0 = gdef("VL de depart VL0", 100)
   vc = [vs[i] - fs[i] if conv == 2 else vs[i] for i in range(len(vs))]
   nt = vc[0] / vl0
   vlt = vl0
@@ -149,12 +157,10 @@ def evaluer_fonds_et_flux():
 
   if nz:
     print("\nPour Dietz modifie (MDR) et TRI :")
-    print("Entrez le poids temps (ex: 31/92)")
-    print("ou laissez vide + EXE pour passer.")
-    w0 = gf_opt("Poids temps flux 1")
-    if w0 is not None:
-      ws = [w0]
-      for k in range(1, len(nz)):
+    print("Entrez le poids temps (ex: 31/92).")
+    if gi("Calculer MDR/TRI ? 1=oui, 0=non") == 1:
+      ws = []
+      for k in range(len(nz)):
         ws.append(gf("Poids temps flux " + str(k+1)))
       fls = [x[1] for x in nz]
       mdr = pnl / (vc[0] + sum([fls[k]*ws[k] for k in range(len(fls))]))
@@ -171,8 +177,8 @@ def evaluer_fonds_et_flux():
         print("TRI = TWR : pas d'effet de timing des flux.")
 
   print("\nAjuster le TWR pour frais annuels ?")
-  f_ann = gp_opt("Frais f (EXE vide=passer)")
-  if f_ann is not None:
+  if gi("1=oui, 0=non") == 1:
+    f_ann = gp("Frais f")
     y = gf("Duree en annees (ex: 3/12)")
     rb = (1 + twr_tot) / ((1 - f_ann) ** y) - 1
     rn = (1 + twr_tot) * ((1 - f_ann) ** y) - 1
@@ -182,7 +188,7 @@ def evaluer_fonds_et_flux():
 def main():
   while True:
     evaluer_fonds_et_flux()
-    if gi("Nouveau calcul ? 1=oui, 0=quitter", 0) == 0:
+    if gi("Nouveau calcul ? 1=oui, 0=non") == 0:
       break
 
 main()

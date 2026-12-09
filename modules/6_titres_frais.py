@@ -2,7 +2,9 @@
 # Extrait de analyse_perf.py (Master 222, Dauphine).
 # Script autonome : aucune importation d'un autre module,
 # les fonctions utilitaires sont incluses dans ce fichier.
-# Injection NumWorks : my.numworks.com/python, glisser ce fichier.
+# MicroPython (NumWorks) : aucune entree vide, on tape
+# toujours un nombre ; les series demandent d'abord
+# leur nombre d'elements. Injection : my.numworks.com/python.
 
 import math
 
@@ -13,46 +15,56 @@ def pnum(s):
     return float(a[0]) / float(a[1])
   return float(s)
 
-def gf(msg, d=None):
-  p = msg + (" [{}]: ".format(d) if d is not None else ": ")
-  while True:
-    try:
-      s = input(p).strip()
-    except EOFError:
-      raise SystemExit(0)
-    try:
-      if s == "" and d is not None:
-        return pnum(str(d))
-      return pnum(s)
-    except Exception:
-      print("Erreur : entrez un nombre valide.")
-
-def gf_opt(msg):
+def gf(msg):
+  # Un nombre est toujours exige : sur NumWorks, EXE vide ne marche pas.
   while True:
     try:
       s = input(msg + ": ").strip()
     except EOFError:
-      return None
+      raise SystemExit(0)
     try:
-      if s == "":
-        return None
       return pnum(s)
     except Exception:
-      print("Erreur : entrez un nombre valide.")
+      print("Erreur : entrez un nombre.")
 
-def gp(msg, d=None):
-  return gf(msg + " (%)", d) / 100.0
+def gp(msg):
+  return gf(msg + " (%)") / 100.0
 
-def gp_opt(msg):
-  v = gf_opt(msg + " (%)")
+def gi(msg):
+  return int(round(gf(msg)))
+
+def gdef(msg, d):
+  # Valeur par defaut explicite : 1=garder, 0=saisir.
+  print(msg + " [defaut " + str(d) + "]")
+  if gi("1=garder, 0=saisir") == 1:
+    return pnum(str(d))
+  return gf(msg)
+
+def gpdef(msg, d):
+  return gdef(msg + " (%)", d) / 100.0
+
+def gfo(msg):
+  # Valeur optionnelle : 1=connue, 0=absente.
+  if gi(msg + " ? 1=oui, 0=non") == 1:
+    return gf(msg)
+  return None
+
+def gpo(msg):
+  v = gfo(msg + " (%)")
   return None if v is None else v / 100.0
 
-def gi(msg, d=None):
-  return int(round(gf(msg, d)))
+def gnom(msg):
+  # Nom non vide (EXE vide ne marche pas sur NumWorks).
+  while True:
+    s = input(msg + ": ").strip()
+    if s != "":
+      return s
+    print("Nom obligatoire.")
 
 def pause():
+  # Sur NumWorks, il faut taper quelque chose : 1 puis EXE.
   try:
-    input("[EXE] pour voir la suite...")
+    input("1 puis EXE pour continuer : ")
   except EOFError:
     pass
 
@@ -82,11 +94,11 @@ def decomposer_titre_et_frais():
   print("1. Action : Price, Dividend & Total")
   print("2. Obligation : Capital, Income & Tot")
   print("3. Frais : passer de Brut <-> Net")
-  c = gi("Votre choix", 1)
+  c = gi("Votre choix (1, 2 ou 3)")
   if c == 1:
     p0 = gf("Prix de depart P0")
     p1 = gf("Prix de fin P1")
-    d1 = gf("Dividende detache D1", 0)
+    d1 = gf("Dividende detache D1 (0 si aucun)")
     pr = p1 / p0 - 1.0
     dy = d1 / p0
     tbl(["Mesure", "Valeur"], [
@@ -99,7 +111,7 @@ def decomposer_titre_et_frais():
     p1 = gf("Clean price fin P1")
     cc0 = gf("Coupon couru depart CC0")
     cc1 = gf("Coupon couru fin CC1")
-    c1 = gf("Coupon detache C1", 0)
+    c1 = gf("Coupon detache C1 (0 si aucun)")
     den = p0 + cc0
     cpr = (p1 - p0) / den
     ir = (cc1 + c1 - cc0) / den
@@ -121,7 +133,7 @@ def decomposer_titre_et_frais():
 def main():
   while True:
     decomposer_titre_et_frais()
-    if gi("Nouveau calcul ? 1=oui, 0=quitter", 0) == 0:
+    if gi("Nouveau calcul ? 1=oui, 0=non") == 0:
       break
 
 main()

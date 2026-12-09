@@ -2,7 +2,9 @@
 # Extrait de analyse_perf.py (Master 222, Dauphine).
 # Script autonome : aucune importation d'un autre module,
 # les fonctions utilitaires sont incluses dans ce fichier.
-# Injection NumWorks : my.numworks.com/python, glisser ce fichier.
+# MicroPython (NumWorks) : aucune entree vide, on tape
+# toujours un nombre ; les series demandent d'abord
+# leur nombre d'elements. Injection : my.numworks.com/python.
 
 import math
 
@@ -13,46 +15,56 @@ def pnum(s):
     return float(a[0]) / float(a[1])
   return float(s)
 
-def gf(msg, d=None):
-  p = msg + (" [{}]: ".format(d) if d is not None else ": ")
-  while True:
-    try:
-      s = input(p).strip()
-    except EOFError:
-      raise SystemExit(0)
-    try:
-      if s == "" and d is not None:
-        return pnum(str(d))
-      return pnum(s)
-    except Exception:
-      print("Erreur : entrez un nombre valide.")
-
-def gf_opt(msg):
+def gf(msg):
+  # Un nombre est toujours exige : sur NumWorks, EXE vide ne marche pas.
   while True:
     try:
       s = input(msg + ": ").strip()
     except EOFError:
-      return None
+      raise SystemExit(0)
     try:
-      if s == "":
-        return None
       return pnum(s)
     except Exception:
-      print("Erreur : entrez un nombre valide.")
+      print("Erreur : entrez un nombre.")
 
-def gp(msg, d=None):
-  return gf(msg + " (%)", d) / 100.0
+def gp(msg):
+  return gf(msg + " (%)") / 100.0
 
-def gp_opt(msg):
-  v = gf_opt(msg + " (%)")
+def gi(msg):
+  return int(round(gf(msg)))
+
+def gdef(msg, d):
+  # Valeur par defaut explicite : 1=garder, 0=saisir.
+  print(msg + " [defaut " + str(d) + "]")
+  if gi("1=garder, 0=saisir") == 1:
+    return pnum(str(d))
+  return gf(msg)
+
+def gpdef(msg, d):
+  return gdef(msg + " (%)", d) / 100.0
+
+def gfo(msg):
+  # Valeur optionnelle : 1=connue, 0=absente.
+  if gi(msg + " ? 1=oui, 0=non") == 1:
+    return gf(msg)
+  return None
+
+def gpo(msg):
+  v = gfo(msg + " (%)")
   return None if v is None else v / 100.0
 
-def gi(msg, d=None):
-  return int(round(gf(msg, d)))
+def gnom(msg):
+  # Nom non vide (EXE vide ne marche pas sur NumWorks).
+  while True:
+    s = input(msg + ": ").strip()
+    if s != "":
+      return s
+    print("Nom obligatoire.")
 
 def pause():
+  # Sur NumWorks, il faut taper quelque chose : 1 puis EXE.
   try:
-    input("[EXE] pour voir la suite...")
+    input("1 puis EXE pour continuer : ")
   except EOFError:
     pass
 
@@ -82,36 +94,28 @@ def analyser_portefeuille_attribution():
   print("Comment saisissez-vous le portefeuille?")
   print("1. Valeurs MV0, MV1 et flux CF1")
   print("2. Poids Wp (%) et Perf Rp (%)")
-  mp = gi("Votre choix", 1)
+  mp = gi("Votre choix (1 ou 2)")
   print("\nEntrez chaque classe d'actifs.")
-  print("Laissez le nom vide + EXE pour finir.")
+  nc = gi("Nombre de classes")
   noms, wp, rp = [], [], []
   if mp == 1:
     v0s, v1s, f1s = [], [], []
-    while True:
-      nm = input("Nom classe (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(nc):
+      nm = gnom("Nom classe")
       noms.append(nm[:5])
       v0s.append(gf("  Valeur debut MV0"))
       v1s.append(gf("  Valeur fin MV1"))
-      f1s.append(gf("  Flux fin CF1", 0))
-    if not noms:
-      return
+      f1s.append(gf("  Flux fin CF1 (0 si aucun)"))
     v0t = sum(v0s)
     for i in range(len(noms)):
       wp.append(v0s[i] / v0t)
       rp.append((v1s[i] - f1s[i]) / v0s[i] - 1.0)
   else:
-    while True:
-      nm = input("Nom classe (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(nc):
+      nm = gnom("Nom classe")
       noms.append(nm[:5])
       wp.append(gp("  Poids debut Wp"))
       rp.append(gp("  Performance Rp"))
-    if not noms:
-      return
 
   n = len(noms)
   sw = sum(wp)
@@ -127,16 +131,18 @@ def analyser_portefeuille_attribution():
 
   print("\nCalculer l'attribution Brinson-Fachler")
   print("contre un benchmark ?")
-  if gi("1=Oui, 0=Non", 1) != 1:
+  if gi("1=Oui, 0=Non") != 1:
     return
 
-  print("\nSaisissez le benchmark (Wb=0 si absent)")
+  print("\nSaisissez le benchmark (Wb=0 si absent).")
   print("Pour chaque classe : Wb puis Rb.")
-  print("Si Wb=0, laissez Rb vide (= Rp).")
   wb, rb = [], []
   for i in range(n):
-    w = gp("Poids Bmk " + noms[i] + " Wb", 0)
-    r = gp("Perf. Bmk " + noms[i] + " Rb", round(rp[i] * 100.0, 2))
+    w = gp("Poids Bmk " + noms[i] + " Wb (0 si absent)")
+    if w == 0:
+      r = rp[i]
+    else:
+      r = gp("Perf. Bmk " + noms[i] + " Rb")
     wb.append(w); rb.append(r)
   rtb = sum([wb[i] * rb[i] for i in range(n)])
 
@@ -181,7 +187,7 @@ def analyser_portefeuille_attribution():
 def main():
   while True:
     analyser_portefeuille_attribution()
-    if gi("Nouveau calcul ? 1=oui, 0=quitter", 0) == 0:
+    if gi("Nouveau calcul ? 1=oui, 0=non") == 0:
       break
 
 main()

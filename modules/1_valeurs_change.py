@@ -2,7 +2,9 @@
 # Extrait de analyse_perf.py (Master 222, Dauphine).
 # Script autonome : aucune importation d'un autre module,
 # les fonctions utilitaires sont incluses dans ce fichier.
-# Injection NumWorks : my.numworks.com/python, glisser ce fichier.
+# MicroPython (NumWorks) : aucune entree vide, on tape
+# toujours un nombre ; les series demandent d'abord
+# leur nombre d'elements. Injection : my.numworks.com/python.
 
 import math
 
@@ -13,46 +15,56 @@ def pnum(s):
     return float(a[0]) / float(a[1])
   return float(s)
 
-def gf(msg, d=None):
-  p = msg + (" [{}]: ".format(d) if d is not None else ": ")
-  while True:
-    try:
-      s = input(p).strip()
-    except EOFError:
-      raise SystemExit(0)
-    try:
-      if s == "" and d is not None:
-        return pnum(str(d))
-      return pnum(s)
-    except Exception:
-      print("Erreur : entrez un nombre valide.")
-
-def gf_opt(msg):
+def gf(msg):
+  # Un nombre est toujours exige : sur NumWorks, EXE vide ne marche pas.
   while True:
     try:
       s = input(msg + ": ").strip()
     except EOFError:
-      return None
+      raise SystemExit(0)
     try:
-      if s == "":
-        return None
       return pnum(s)
     except Exception:
-      print("Erreur : entrez un nombre valide.")
+      print("Erreur : entrez un nombre.")
 
-def gp(msg, d=None):
-  return gf(msg + " (%)", d) / 100.0
+def gp(msg):
+  return gf(msg + " (%)") / 100.0
 
-def gp_opt(msg):
-  v = gf_opt(msg + " (%)")
+def gi(msg):
+  return int(round(gf(msg)))
+
+def gdef(msg, d):
+  # Valeur par defaut explicite : 1=garder, 0=saisir.
+  print(msg + " [defaut " + str(d) + "]")
+  if gi("1=garder, 0=saisir") == 1:
+    return pnum(str(d))
+  return gf(msg)
+
+def gpdef(msg, d):
+  return gdef(msg + " (%)", d) / 100.0
+
+def gfo(msg):
+  # Valeur optionnelle : 1=connue, 0=absente.
+  if gi(msg + " ? 1=oui, 0=non") == 1:
+    return gf(msg)
+  return None
+
+def gpo(msg):
+  v = gfo(msg + " (%)")
   return None if v is None else v / 100.0
 
-def gi(msg, d=None):
-  return int(round(gf(msg, d)))
+def gnom(msg):
+  # Nom non vide (EXE vide ne marche pas sur NumWorks).
+  while True:
+    s = input(msg + ": ").strip()
+    if s != "":
+      return s
+    print("Nom obligatoire.")
 
 def pause():
+  # Sur NumWorks, il faut taper quelque chose : 1 puis EXE.
   try:
-    input("[EXE] pour voir la suite...")
+    input("1 puis EXE pour continuer : ")
   except EOFError:
     pass
 
@@ -82,17 +94,14 @@ def analyser_serie_et_change():
   print("Que souhaitez-vous saisir ?")
   print("1. Valeurs ou taux FX (V0, V1...)")
   print("2. Performances en % (R1, R2...)")
-  mode = gi("Votre choix", 1)
+  mode = gi("Votre choix (1 ou 2)")
 
   if mode == 1:
     print("\nEntrez vos valeurs ou taux de change.")
-    print("Laissez vide + EXE apres la derniere.")
+    nv = gi("Nombre de valeurs")
     vs = []
-    while True:
-      v = gf_opt("Valeur V" + str(len(vs)))
-      if v is None:
-        break
-      vs.append(v)
+    for i in range(nv):
+      vs.append(gf("Valeur V" + str(i)))
     if len(vs) < 2:
       return
     n = len(vs) - 1
@@ -115,21 +124,18 @@ def analyser_serie_et_change():
       print("Taux annualise    =", fp((1+rcum)**(1/n)-1, 3))
 
     print("\nConvertir des perfs avec ces taux ?")
-    print("Saisissez Rp1 (%) ou EXE vide=arreter")
-    r1 = gp_opt("Perf. Ptf periode 1")
-    if r1 is None:
+    if gi("1=oui, 0=non") != 1:
       return
-    rp1 = [r1] + [gp("Perf. Ptf periode " + str(i+1)) for i in range(1, n)]
+    rp1 = [gp("Perf. Ptf periode " + str(i+1)) for i in range(n)]
     print("\nAjouter un benchmark ?")
-    print("Saisissez Rb1 (%) ou EXE vide=passer")
-    b1 = gp_opt("Perf. Bmk periode 1")
+    has_b = gi("1=oui, 0=non") == 1
     rp2 = [round((1+rp1[i])*(1+rfx[i])-1, 4) for i in range(n)]
     cp1, cp2 = cum(rp1), cum(rp2)
     print("Perfs converties arrondies a 2 dec. (methode du cours) :")
     print("les cumules sont chaines sur ces valeurs arrondies.")
     ap1, ap2 = (1+cp1)**(1/n)-1, (1+cp2)**(1/n)-1
 
-    if b1 is None:
+    if not has_b:
       r_out = [["P"+str(i+1), fp(rp1[i]), fp(rfx[i]), fp(rp2[i])] for i in range(n)]
       r_out.append(["Cum", fp(cp1), fp(rcum), fp(cp2)])
       if n > 1:
@@ -137,7 +143,7 @@ def analyser_serie_et_change():
       print("\nPerformances converties :")
       tbl(["P", "Rp1", "R_FX", "Rp2"], r_out)
     else:
-      rb1 = [b1] + [gp("Perf. Bmk periode " + str(i+1)) for i in range(1, n)]
+      rb1 = [gp("Perf. Bmk periode " + str(i+1)) for i in range(n)]
       rb2 = [round((1+rb1[i])*(1+rfx[i])-1, 4) for i in range(n)]
       cb1, cb2 = cum(rb1), cum(rb2)
       ab1, ab2 = (1+cb1)**(1/n)-1, (1+cb2)**(1/n)-1
@@ -160,13 +166,10 @@ def analyser_serie_et_change():
 
   else:
     print("\nEntrez les perfs en % (R1, R2...).")
-    print("Laissez vide + EXE apres la derniere.")
+    np_ = gi("Nombre de periodes")
     rp = []
-    while True:
-      r = gp_opt("Perf. periode " + str(len(rp)+1))
-      if r is None:
-        break
-      rp.append(r)
+    for i in range(np_):
+      rp.append(gp("Perf. periode " + str(i+1)))
     if not rp:
       return
     n = len(rp)
@@ -179,18 +182,16 @@ def analyser_serie_et_change():
     print("\nChainage, indice et perf. log :")
     tbl(["P", "Perf", "Indice", "Log"], rows)
     print("Perf. cumulee =", fp(cp, 3))
-    y = gf("Duree annees y (EXE=" + str(n) + ")", n)
+    y = gdef("Duree en annees y", n)
     if y > 0:
       if y < 1:
         print("Attention GIPS : y < 1 an !")
       print("Perf. annualisee =", fp((1+cp)**(1/y)-1, 3))
 
     print("\nComparer avec un benchmark ?")
-    print("Saisissez Rb1 (%) ou EXE vide=arreter")
-    b1 = gp_opt("Perf. Bmk periode 1")
-    if b1 is None:
+    if gi("1=oui, 0=non") != 1:
       return
-    rb = [b1] + [gp("Perf. Bmk periode " + str(i+1)) for i in range(1, n)]
+    rb = [gp("Perf. Bmk periode " + str(i+1)) for i in range(n)]
     cb = cum(rb)
     re = [["P"+str(i+1), fp(rp[i]), fp(rb[i]), fp(rp[i]-rb[i]),
            fp((1+rp[i])/(1+rb[i])-1)] for i in range(n)]
@@ -205,7 +206,7 @@ def analyser_serie_et_change():
 def main():
   while True:
     analyser_serie_et_change()
-    if gi("Nouveau calcul ? 1=oui, 0=quitter", 0) == 0:
+    if gi("Nouveau calcul ? 1=oui, 0=non") == 0:
       break
 
 main()

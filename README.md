@@ -50,20 +50,33 @@ Après chaque calcul, le script propose « Nouveau calcul ? 1=oui,
 | 7. Ratios de risque | Sharpe, Information Ratio, tracking error, alpha de Jensen, bêta |
 | 8. Formules du cours | Circularité d'indice, inversion de change, règle TWR vs MWR, BHR et performance log, portefeuilles notionnels Q1-Q4, annualisation GIPS, rappel de toutes les formules, performance d'un sous-ensemble (rebasage des poids) |
 
-## Conventions de saisie
+## Conventions de saisie (MicroPython / NumWorks)
 
+Le script tourne en MicroPython sur NumWorks : **on ne laisse jamais
+une saisie vide** (EXE seul ne fonctionne pas comme validation vide).
+À la place :
+- **Séries** : le script demande d'abord le nombre d'éléments
+  (« Nombre de valeurs », « Nombre de classes », « Nombre de dates »),
+  puis les valeurs une par une.
+- **Valeurs par défaut** : explicites — « 1=garder, 0=saisir » pour
+  VL0 = 100 ou y = nombre de périodes, « 0 si aucun » pour les flux,
+  dividendes et coupons (on tape 0).
+- **Valeurs optionnelles** : « 1=oui, 0=non » (Rf, sigma, benchmark…).
+- **Rb = Rp** : si Wb = 0, le script prend Rp sans demander Rb.
+- **Pauses** : taper `1` puis EXE (jamais EXE seul).
 - Les performances et les taux s'entrent **en %** (ex. `10` pour 10 %), sauf le
   bêta qui s'entre en nombre simple (ex. `1,2`).
 - La virgule française est acceptée (`-3,47` comme `-3.47`), ainsi que les
   fractions (`31/92`).
-- Laisser vide + EXE = valeur par défaut affichée entre crochets, ou fin
-  de liste.
 - Menu 2 : saisir le flux à la date de valorisation, investi après celle-ci
   (cas du tableau : V 30/11 = 1 200 000 € avant l'apport de 1 000 000 €).
-- Menu 3 : pour chaque classe du benchmark, saisir Wb **puis** Rb, même si
-  Wb = 0 (dans ce cas laisser Rb vide, il prend Rp par défaut).
 - Menu 1 : les perfs converties sont arrondies à 2 décimales avant chaînage,
   comme dans les tableaux du cours.
+
+**Taille :** le fichier complet fait ~25 Ko, les 8 modules ~41 Ko au
+total — la NumWorks accepte environ 42 Ko de scripts Python au total.
+Injecter **soit** le fichier complet, **soit** quelques modules,
+jamais les deux ensembles.
 
 ## Vérifié le 9 décembre 2026
 

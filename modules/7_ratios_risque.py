@@ -2,7 +2,9 @@
 # Extrait de analyse_perf.py (Master 222, Dauphine).
 # Script autonome : aucune importation d'un autre module,
 # les fonctions utilitaires sont incluses dans ce fichier.
-# Injection NumWorks : my.numworks.com/python, glisser ce fichier.
+# MicroPython (NumWorks) : aucune entree vide, on tape
+# toujours un nombre ; les series demandent d'abord
+# leur nombre d'elements. Injection : my.numworks.com/python.
 
 import math
 
@@ -13,46 +15,56 @@ def pnum(s):
     return float(a[0]) / float(a[1])
   return float(s)
 
-def gf(msg, d=None):
-  p = msg + (" [{}]: ".format(d) if d is not None else ": ")
-  while True:
-    try:
-      s = input(p).strip()
-    except EOFError:
-      raise SystemExit(0)
-    try:
-      if s == "" and d is not None:
-        return pnum(str(d))
-      return pnum(s)
-    except Exception:
-      print("Erreur : entrez un nombre valide.")
-
-def gf_opt(msg):
+def gf(msg):
+  # Un nombre est toujours exige : sur NumWorks, EXE vide ne marche pas.
   while True:
     try:
       s = input(msg + ": ").strip()
     except EOFError:
-      return None
+      raise SystemExit(0)
     try:
-      if s == "":
-        return None
       return pnum(s)
     except Exception:
-      print("Erreur : entrez un nombre valide.")
+      print("Erreur : entrez un nombre.")
 
-def gp(msg, d=None):
-  return gf(msg + " (%)", d) / 100.0
+def gp(msg):
+  return gf(msg + " (%)") / 100.0
 
-def gp_opt(msg):
-  v = gf_opt(msg + " (%)")
+def gi(msg):
+  return int(round(gf(msg)))
+
+def gdef(msg, d):
+  # Valeur par defaut explicite : 1=garder, 0=saisir.
+  print(msg + " [defaut " + str(d) + "]")
+  if gi("1=garder, 0=saisir") == 1:
+    return pnum(str(d))
+  return gf(msg)
+
+def gpdef(msg, d):
+  return gdef(msg + " (%)", d) / 100.0
+
+def gfo(msg):
+  # Valeur optionnelle : 1=connue, 0=absente.
+  if gi(msg + " ? 1=oui, 0=non") == 1:
+    return gf(msg)
+  return None
+
+def gpo(msg):
+  v = gfo(msg + " (%)")
   return None if v is None else v / 100.0
 
-def gi(msg, d=None):
-  return int(round(gf(msg, d)))
+def gnom(msg):
+  # Nom non vide (EXE vide ne marche pas sur NumWorks).
+  while True:
+    s = input(msg + ": ").strip()
+    if s != "":
+      return s
+    print("Nom obligatoire.")
 
 def pause():
+  # Sur NumWorks, il faut taper quelque chose : 1 puis EXE.
   try:
-    input("[EXE] pour voir la suite...")
+    input("1 puis EXE pour continuer : ")
   except EOFError:
     pass
 
@@ -81,17 +93,17 @@ def ratios_risque():
   print("\n--- RATIOS DE RISQUE ---")
   print("1. Sharpe / Information Ratio / TE")
   print("2. Jensen (alpha) et beta")
-  c = gi("Votre choix", 1)
+  c = gi("Votre choix (1 ou 2)")
   if c == 1:
     rp = gp("Perf. portefeuille Rp")
-    rf = gp_opt("Taux sans risque Rf")
-    sg = gp_opt("Volatilite portefeuille sigma_p")
+    rf = gpo("Taux sans risque Rf")
+    sg = gpo("Volatilite portefeuille sigma_p")
     if rf is not None and sg:
       print("Sharpe = (Rp-Rf)/sigma_p =", fn((rp - rf) / sg, 3))
     else:
       print("Sharpe : il manque Rf ou sigma_p.")
-    rb = gp_opt("Perf. benchmark Rb")
-    te = gp_opt("Tracking error TE")
+    rb = gpo("Perf. benchmark Rb")
+    te = gpo("Tracking error TE")
     if rb is not None and te:
       print("Exces de perf. (Rp-Rb) =", fp(rp - rb, 3))
       print("Information Ratio =", fn((rp - rb) / te, 3))
@@ -103,8 +115,9 @@ def ratios_risque():
     rp = gp("Perf. portefeuille Rp")
     rf = gp("Taux sans risque Rf")
     rm = gp("Perf. marche / benchmark Rm")
-    bt = gf_opt("Beta (EXE vide=calcul cov/var)")
-    if bt is None:
+    if gi("Beta connu ? 1=oui, 0=non (cov/var)") == 1:
+      bt = gf("Beta")
+    else:
       cv = gf("Covariance Rp,Rm (en decimal, ex: 0,004)")
       vr = gf("Variance Rm (en decimal, ex: 0,01)")
       bt = cv / vr if vr != 0 else 0
@@ -116,7 +129,7 @@ def ratios_risque():
 def main():
   while True:
     ratios_risque()
-    if gi("Nouveau calcul ? 1=oui, 0=quitter", 0) == 0:
+    if gi("Nouveau calcul ? 1=oui, 0=non") == 0:
       break
 
 main()

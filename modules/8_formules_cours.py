@@ -2,7 +2,9 @@
 # Extrait de analyse_perf.py (Master 222, Dauphine).
 # Script autonome : aucune importation d'un autre module,
 # les fonctions utilitaires sont incluses dans ce fichier.
-# Injection NumWorks : my.numworks.com/python, glisser ce fichier.
+# MicroPython (NumWorks) : aucune entree vide, on tape
+# toujours un nombre ; les series demandent d'abord
+# leur nombre d'elements. Injection : my.numworks.com/python.
 
 import math
 
@@ -13,46 +15,56 @@ def pnum(s):
     return float(a[0]) / float(a[1])
   return float(s)
 
-def gf(msg, d=None):
-  p = msg + (" [{}]: ".format(d) if d is not None else ": ")
-  while True:
-    try:
-      s = input(p).strip()
-    except EOFError:
-      raise SystemExit(0)
-    try:
-      if s == "" and d is not None:
-        return pnum(str(d))
-      return pnum(s)
-    except Exception:
-      print("Erreur : entrez un nombre valide.")
-
-def gf_opt(msg):
+def gf(msg):
+  # Un nombre est toujours exige : sur NumWorks, EXE vide ne marche pas.
   while True:
     try:
       s = input(msg + ": ").strip()
     except EOFError:
-      return None
+      raise SystemExit(0)
     try:
-      if s == "":
-        return None
       return pnum(s)
     except Exception:
-      print("Erreur : entrez un nombre valide.")
+      print("Erreur : entrez un nombre.")
 
-def gp(msg, d=None):
-  return gf(msg + " (%)", d) / 100.0
+def gp(msg):
+  return gf(msg + " (%)") / 100.0
 
-def gp_opt(msg):
-  v = gf_opt(msg + " (%)")
+def gi(msg):
+  return int(round(gf(msg)))
+
+def gdef(msg, d):
+  # Valeur par defaut explicite : 1=garder, 0=saisir.
+  print(msg + " [defaut " + str(d) + "]")
+  if gi("1=garder, 0=saisir") == 1:
+    return pnum(str(d))
+  return gf(msg)
+
+def gpdef(msg, d):
+  return gdef(msg + " (%)", d) / 100.0
+
+def gfo(msg):
+  # Valeur optionnelle : 1=connue, 0=absente.
+  if gi(msg + " ? 1=oui, 0=non") == 1:
+    return gf(msg)
+  return None
+
+def gpo(msg):
+  v = gfo(msg + " (%)")
   return None if v is None else v / 100.0
 
-def gi(msg, d=None):
-  return int(round(gf(msg, d)))
+def gnom(msg):
+  # Nom non vide (EXE vide ne marche pas sur NumWorks).
+  while True:
+    s = input(msg + ": ").strip()
+    if s != "":
+      return s
+    print("Nom obligatoire.")
 
 def pause():
+  # Sur NumWorks, il faut taper quelque chose : 1 puis EXE.
   try:
-    input("[EXE] pour voir la suite...")
+    input("1 puis EXE pour continuer : ")
   except EOFError:
     pass
 
@@ -87,7 +99,7 @@ def formules_cours():
   print("6. Annualisation GIPS")
   print("7. Rappel : liste des formules")
   print("8. Perf. d'un sous-ensemble (rebasage)")
-  c = gi("Votre choix", 1)
+  c = gi("Votre choix (1 a 8)")
   if c == 1:
     i0t = gf("Indice I(0->t)")
     itT = gf("Indice I(t->T)")
@@ -103,9 +115,9 @@ def formules_cours():
     print("Perf. convertie =", fp((1 + rl) * (1 + rfx) - 1, 3))
   elif c == 3:
     print("Flux : 1=apport, -1=desinvestissement, 0=aucun")
-    fl = gi("Signe du flux", 1)
+    fl = gi("Signe du flux (1, -1 ou 0)")
     print("Perf. de la periode : 1=positive, -1=negative")
-    pf = gi("Signe de la perf.", 1)
+    pf = gi("Signe de la perf. (1 ou -1)")
     if fl == 0:
       print("Sans flux : MWR = TWR.")
     elif (fl == 1 and pf == 1) or (fl == -1 and pf == -1):
@@ -117,15 +129,11 @@ def formules_cours():
   elif c == 4:
     p0 = gf("Prix de depart P0")
     p1 = gf("Prix de fin P1")
-    d1 = gf("Dividende D1", 0)
+    d1 = gf("Dividende D1 (0 si aucun)")
     print("BHR = (P1+D1)/P0 - 1 =", fp((p1 + d1) / p0 - 1, 3))
-    print("Entrez les perfs (EXE vide apres derniere).")
-    rs = []
-    while True:
-      r = gp_opt("Perf. periode " + str(len(rs) + 1))
-      if r is None:
-        break
-      rs.append(r)
+    print("Entrez les perfs.")
+    np_ = gi("Nombre de periodes")
+    rs = [gp("Perf. periode " + str(i+1)) for i in range(np_)]
     if rs:
       print("Rlog cumulee = somme ln(1+R) =",
             fp(sum([math.log(1 + r) for r in rs]), 3))
@@ -134,19 +142,19 @@ def formules_cours():
       print("la perf. arith. ne l'est pas.")
   elif c == 5:
     print("Entrez chaque classe (W en %, R en %).")
-    print("Laissez le nom vide + EXE pour finir.")
+    nc = gi("Nombre de classes")
     noms, wp, rp, wb, rb = [], [], [], [], []
-    while True:
-      nm = input("Nom classe (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(nc):
+      nm = gnom("Nom classe")
       noms.append(nm[:5])
       wp.append(gp("  Poids Ptf Wp"))
       rp.append(gp("  Perf. Ptf Rp"))
-      wb.append(gp("  Poids Bmk Wb", 0))
-      rb.append(gp("  Perf. Bmk Rb", round(rp[-1] * 100.0, 2)))
-    if not noms:
-      return
+      w = gp("  Poids Bmk Wb (0 si absent)")
+      wb.append(w)
+      if w == 0:
+        rb.append(rp[-1])
+      else:
+        rb.append(gp("  Perf. Bmk Rb"))
     q1 = sum([wb[i] * rb[i] for i in range(len(noms))])
     q2 = sum([wp[i] * rb[i] for i in range(len(noms))])
     q3 = sum([wb[i] * rp[i] for i in range(len(noms))])
@@ -198,12 +206,10 @@ def formules_cours():
     print("les poids sur le sous-ensemble.")
     print("Entrez chaque classe du sous-ensemble")
     print("(W en % du portefeuille total, R en %).")
-    print("Nom vide + EXE pour finir.")
+    nc = gi("Nombre de classes")
     ws, rs = [], []
-    while True:
-      nm = input("Nom classe (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(nc):
+      gnom("Nom classe")
       ws.append(gp("  Poids W0"))
       rs.append(gp("  Perf. R"))
     if ws:
@@ -216,7 +222,7 @@ def formules_cours():
 def main():
   while True:
     formules_cours()
-    if gi("Nouveau calcul ? 1=oui, 0=quitter", 0) == 0:
+    if gi("Nouveau calcul ? 1=oui, 0=non") == 0:
       break
 
 main()

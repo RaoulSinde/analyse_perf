@@ -7,46 +7,56 @@ def pnum(s):
     return float(a[0]) / float(a[1])
   return float(s)
 
-def gf(msg, d=None):
-  p = msg + (" [{}]: ".format(d) if d is not None else ": ")
-  while True:
-    try:
-      s = input(p).strip()
-    except EOFError:
-      raise SystemExit(0)
-    try:
-      if s == "" and d is not None:
-        return pnum(str(d))
-      return pnum(s)
-    except Exception:
-      print("Erreur : entrez un nombre valide.")
-
-def gf_opt(msg):
+def gf(msg):
+  # Un nombre est toujours exige : sur NumWorks, EXE vide ne marche pas.
   while True:
     try:
       s = input(msg + ": ").strip()
     except EOFError:
-      return None
+      raise SystemExit(0)
     try:
-      if s == "":
-        return None
       return pnum(s)
     except Exception:
-      print("Erreur : entrez un nombre valide.")
+      print("Erreur : entrez un nombre.")
 
-def gp(msg, d=None):
-  return gf(msg + " (%)", d) / 100.0
+def gp(msg):
+  return gf(msg + " (%)") / 100.0
 
-def gp_opt(msg):
-  v = gf_opt(msg + " (%)")
+def gi(msg):
+  return int(round(gf(msg)))
+
+def gdef(msg, d):
+  # Valeur par defaut explicite : 1=garder, 0=saisir.
+  print(msg + " [defaut " + str(d) + "]")
+  if gi("1=garder, 0=saisir") == 1:
+    return pnum(str(d))
+  return gf(msg)
+
+def gpdef(msg, d):
+  return gdef(msg + " (%)", d) / 100.0
+
+def gfo(msg):
+  # Valeur optionnelle : 1=connue, 0=absente.
+  if gi(msg + " ? 1=oui, 0=non") == 1:
+    return gf(msg)
+  return None
+
+def gpo(msg):
+  v = gfo(msg + " (%)")
   return None if v is None else v / 100.0
 
-def gi(msg, d=None):
-  return int(round(gf(msg, d)))
+def gnom(msg):
+  # Nom non vide (EXE vide ne marche pas sur NumWorks).
+  while True:
+    s = input(msg + ": ").strip()
+    if s != "":
+      return s
+    print("Nom obligatoire.")
 
 def pause():
+  # Sur NumWorks, il faut taper quelque chose : 1 puis EXE.
   try:
-    input("[EXE] pour voir la suite...")
+    input("1 puis EXE pour continuer : ")
   except EOFError:
     pass
 
@@ -76,17 +86,14 @@ def analyser_serie_et_change():
   print("Que souhaitez-vous saisir ?")
   print("1. Valeurs ou taux FX (V0, V1...)")
   print("2. Performances en % (R1, R2...)")
-  mode = gi("Votre choix", 1)
+  mode = gi("Votre choix (1 ou 2)")
 
   if mode == 1:
     print("\nEntrez vos valeurs ou taux de change.")
-    print("Laissez vide + EXE apres la derniere.")
+    nv = gi("Nombre de valeurs")
     vs = []
-    while True:
-      v = gf_opt("Valeur V" + str(len(vs)))
-      if v is None:
-        break
-      vs.append(v)
+    for i in range(nv):
+      vs.append(gf("Valeur V" + str(i)))
     if len(vs) < 2:
       return
     n = len(vs) - 1
@@ -109,21 +116,18 @@ def analyser_serie_et_change():
       print("Taux annualise    =", fp((1+rcum)**(1/n)-1, 3))
 
     print("\nConvertir des perfs avec ces taux ?")
-    print("Saisissez Rp1 (%) ou EXE vide=arreter")
-    r1 = gp_opt("Perf. Ptf periode 1")
-    if r1 is None:
+    if gi("1=oui, 0=non") != 1:
       return
-    rp1 = [r1] + [gp("Perf. Ptf periode " + str(i+1)) for i in range(1, n)]
+    rp1 = [gp("Perf. Ptf periode " + str(i+1)) for i in range(n)]
     print("\nAjouter un benchmark ?")
-    print("Saisissez Rb1 (%) ou EXE vide=passer")
-    b1 = gp_opt("Perf. Bmk periode 1")
+    has_b = gi("1=oui, 0=non") == 1
     rp2 = [round((1+rp1[i])*(1+rfx[i])-1, 4) for i in range(n)]
     cp1, cp2 = cum(rp1), cum(rp2)
     print("Perfs converties arrondies a 2 dec. (methode du cours) :")
     print("les cumules sont chaines sur ces valeurs arrondies.")
     ap1, ap2 = (1+cp1)**(1/n)-1, (1+cp2)**(1/n)-1
 
-    if b1 is None:
+    if not has_b:
       r_out = [["P"+str(i+1), fp(rp1[i]), fp(rfx[i]), fp(rp2[i])] for i in range(n)]
       r_out.append(["Cum", fp(cp1), fp(rcum), fp(cp2)])
       if n > 1:
@@ -131,7 +135,7 @@ def analyser_serie_et_change():
       print("\nPerformances converties :")
       tbl(["P", "Rp1", "R_FX", "Rp2"], r_out)
     else:
-      rb1 = [b1] + [gp("Perf. Bmk periode " + str(i+1)) for i in range(1, n)]
+      rb1 = [gp("Perf. Bmk periode " + str(i+1)) for i in range(n)]
       rb2 = [round((1+rb1[i])*(1+rfx[i])-1, 4) for i in range(n)]
       cb1, cb2 = cum(rb1), cum(rb2)
       ab1, ab2 = (1+cb1)**(1/n)-1, (1+cb2)**(1/n)-1
@@ -154,13 +158,10 @@ def analyser_serie_et_change():
 
   else:
     print("\nEntrez les perfs en % (R1, R2...).")
-    print("Laissez vide + EXE apres la derniere.")
+    np_ = gi("Nombre de periodes")
     rp = []
-    while True:
-      r = gp_opt("Perf. periode " + str(len(rp)+1))
-      if r is None:
-        break
-      rp.append(r)
+    for i in range(np_):
+      rp.append(gp("Perf. periode " + str(i+1)))
     if not rp:
       return
     n = len(rp)
@@ -173,18 +174,16 @@ def analyser_serie_et_change():
     print("\nChainage, indice et perf. log :")
     tbl(["P", "Perf", "Indice", "Log"], rows)
     print("Perf. cumulee =", fp(cp, 3))
-    y = gf("Duree annees y (EXE=" + str(n) + ")", n)
+    y = gdef("Duree en annees y", n)
     if y > 0:
       if y < 1:
         print("Attention GIPS : y < 1 an !")
       print("Perf. annualisee =", fp((1+cp)**(1/y)-1, 3))
 
     print("\nComparer avec un benchmark ?")
-    print("Saisissez Rb1 (%) ou EXE vide=arreter")
-    b1 = gp_opt("Perf. Bmk periode 1")
-    if b1 is None:
+    if gi("1=oui, 0=non") != 1:
       return
-    rb = [b1] + [gp("Perf. Bmk periode " + str(i+1)) for i in range(1, n)]
+    rb = [gp("Perf. Bmk periode " + str(i+1)) for i in range(n)]
     cb = cum(rb)
     re = [["P"+str(i+1), fp(rp[i]), fp(rb[i]), fp(rp[i]-rb[i]),
            fp((1+rp[i])/(1+rb[i])-1)] for i in range(n)]
@@ -224,21 +223,17 @@ def evaluer_fonds_et_flux():
   print("   tableau : V 30/11 = 1 200 000")
   print("   avant l'apport de 1 000 000)")
   print("2. Non : Vt apres flux du jour")
-  conv = gi("Convention", 1)
+  conv = gi("Convention (1 ou 2)")
   print("\nSaisissez V0, F0, V1, F1...")
   print("(Flux >0 entree, <0 sortie, 0=aucun)")
-  print("Laissez V vide + EXE apres la fin.")
+  nd = gi("Nombre de dates")
   vs, fs = [], []
-  while True:
-    i = len(vs)
-    v = gf_opt("Date t" + str(i) + " - Valeur V" + str(i))
-    if v is None:
-      break
-    f = gf("Date t" + str(i) + " - Flux F" + str(i), 0)
-    vs.append(v); fs.append(f)
+  for i in range(nd):
+    vs.append(gf("Date t" + str(i) + " - Valeur V" + str(i)))
+    fs.append(gf("Date t" + str(i) + " - Flux F" + str(i) + " (0 si aucun)"))
   if len(vs) < 2:
     return
-  vl0 = gf("VL de depart VL0", 100)
+  vl0 = gdef("VL de depart VL0", 100)
   vc = [vs[i] - fs[i] if conv == 2 else vs[i] for i in range(len(vs))]
   nt = vc[0] / vl0
   vlt = vl0
@@ -269,12 +264,10 @@ def evaluer_fonds_et_flux():
 
   if nz:
     print("\nPour Dietz modifie (MDR) et TRI :")
-    print("Entrez le poids temps (ex: 31/92)")
-    print("ou laissez vide + EXE pour passer.")
-    w0 = gf_opt("Poids temps flux 1")
-    if w0 is not None:
-      ws = [w0]
-      for k in range(1, len(nz)):
+    print("Entrez le poids temps (ex: 31/92).")
+    if gi("Calculer MDR/TRI ? 1=oui, 0=non") == 1:
+      ws = []
+      for k in range(len(nz)):
         ws.append(gf("Poids temps flux " + str(k+1)))
       fls = [x[1] for x in nz]
       mdr = pnl / (vc[0] + sum([fls[k]*ws[k] for k in range(len(fls))]))
@@ -291,8 +284,8 @@ def evaluer_fonds_et_flux():
         print("TRI = TWR : pas d'effet de timing des flux.")
 
   print("\nAjuster le TWR pour frais annuels ?")
-  f_ann = gp_opt("Frais f (EXE vide=passer)")
-  if f_ann is not None:
+  if gi("1=oui, 0=non") == 1:
+    f_ann = gp("Frais f")
     y = gf("Duree en annees (ex: 3/12)")
     rb = (1 + twr_tot) / ((1 - f_ann) ** y) - 1
     rn = (1 + twr_tot) * ((1 - f_ann) ** y) - 1
@@ -305,36 +298,28 @@ def analyser_portefeuille_attribution():
   print("Comment saisissez-vous le portefeuille?")
   print("1. Valeurs MV0, MV1 et flux CF1")
   print("2. Poids Wp (%) et Perf Rp (%)")
-  mp = gi("Votre choix", 1)
+  mp = gi("Votre choix (1 ou 2)")
   print("\nEntrez chaque classe d'actifs.")
-  print("Laissez le nom vide + EXE pour finir.")
+  nc = gi("Nombre de classes")
   noms, wp, rp = [], [], []
   if mp == 1:
     v0s, v1s, f1s = [], [], []
-    while True:
-      nm = input("Nom classe (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(nc):
+      nm = gnom("Nom classe")
       noms.append(nm[:5])
       v0s.append(gf("  Valeur debut MV0"))
       v1s.append(gf("  Valeur fin MV1"))
-      f1s.append(gf("  Flux fin CF1", 0))
-    if not noms:
-      return
+      f1s.append(gf("  Flux fin CF1 (0 si aucun)"))
     v0t = sum(v0s)
     for i in range(len(noms)):
       wp.append(v0s[i] / v0t)
       rp.append((v1s[i] - f1s[i]) / v0s[i] - 1.0)
   else:
-    while True:
-      nm = input("Nom classe (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(nc):
+      nm = gnom("Nom classe")
       noms.append(nm[:5])
       wp.append(gp("  Poids debut Wp"))
       rp.append(gp("  Performance Rp"))
-    if not noms:
-      return
 
   n = len(noms)
   sw = sum(wp)
@@ -350,16 +335,18 @@ def analyser_portefeuille_attribution():
 
   print("\nCalculer l'attribution Brinson-Fachler")
   print("contre un benchmark ?")
-  if gi("1=Oui, 0=Non", 1) != 1:
+  if gi("1=Oui, 0=Non") != 1:
     return
 
-  print("\nSaisissez le benchmark (Wb=0 si absent)")
+  print("\nSaisissez le benchmark (Wb=0 si absent).")
   print("Pour chaque classe : Wb puis Rb.")
-  print("Si Wb=0, laissez Rb vide (= Rp).")
   wb, rb = [], []
   for i in range(n):
-    w = gp("Poids Bmk " + noms[i] + " Wb", 0)
-    r = gp("Perf. Bmk " + noms[i] + " Rb", round(rp[i] * 100.0, 2))
+    w = gp("Poids Bmk " + noms[i] + " Wb (0 si absent)")
+    if w == 0:
+      r = rp[i]
+    else:
+      r = gp("Perf. Bmk " + noms[i] + " Rb")
     wb.append(w); rb.append(r)
   rtb = sum([wb[i] * rb[i] for i in range(n)])
 
@@ -405,32 +392,24 @@ def analyser_portefeuille_attribution():
 def chainer_multi_periodes():
   print("\n--- CHAINAGE MULTI-PERIODES ---")
   print("Entrez les perfs du portefeuille RP")
-  print("par periode (EXE vide apres derniere).")
-  rps = []
-  while True:
-    r = gp_opt("Perf. Ptf RP periode " + str(len(rps)+1))
-    if r is None:
-      break
-    rps.append(r)
-  if len(rps) < 2:
+  print("par periode.")
+  t = gi("Nombre de periodes")
+  if t < 2:
     return
-  t = len(rps)
+  rps = [gp("Perf. Ptf RP periode " + str(i+1)) for i in range(t)]
   print("Perf. Ptf cumulee =", fp(cum(rps), 3))
 
   print("\nPour le chainage GRAP, entrez les")
-  print("perfs du benchmark RB (EXE vide=passer)")
-  b1 = gp_opt("Perf. Bmk RB periode 1")
-  if b1 is not None:
-    rbs = [b1] + [gp("Perf. Bmk RB periode " + str(i+1)) for i in range(1, t)]
+  print("perfs du benchmark RB.")
+  if gi("Benchmark connu ? 1=oui, 0=non") == 1:
+    rbs = [gp("Perf. Bmk RB periode " + str(i+1)) for i in range(t)]
     print("Perf. Bmk cumulee =", fp(cum(rbs), 3))
     print("Ecart cumule      =", fp(cum(rps)-cum(rbs), 3))
     print("\nEntrez chaque effet a chainer (GRAP).")
-    print("Laissez le nom vide + EXE pour finir.")
+    ne = gi("Nombre d'effets")
     rows_g = []
-    while True:
-      nm = input("Nom effet (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(ne):
+      nm = gnom("Nom effet")
       es = [gp("  " + nm + " P" + str(i+1)) for i in range(t)]
       ec = es[0]
       rpc = rps[0]
@@ -444,12 +423,10 @@ def chainer_multi_periodes():
       tbl(["Effet", "Cumul GRAP"], rows_g)
 
   print("\nChainer des contributions d'actifs ?")
-  print("Nom de l'actif ou EXE vide=terminer")
+  na = gi("Nombre d'actifs (0=aucun)")
   rows_c = []
-  while True:
-    nm = input("Actif (EXE vide=fin): ").strip()
-    if nm == "":
-      break
+  for _ in range(na):
+    nm = gnom("Actif")
     cs = [gp("  Contrib " + nm + " P" + str(i+1)) for i in range(t)]
     cc = 0.0
     rc = 0.0
@@ -475,7 +452,7 @@ def calculer_hedge_change():
   print("iL = taux de la devise locale (ex : USD).")
   ih = gp("Taux monetaire dev. hedgee iH")
   il = gp("Taux monetaire dev. locale iL")
-  y = gf("Fraction d'annee y", "30/360")
+  y = gdef("Fraction d'annee y", "30/360")
 
   rs = s1 / s0 - 1.0
   rb = (1.0 + rl) * (1.0 + rs) - 1.0
@@ -510,11 +487,11 @@ def decomposer_titre_et_frais():
   print("1. Action : Price, Dividend & Total")
   print("2. Obligation : Capital, Income & Tot")
   print("3. Frais : passer de Brut <-> Net")
-  c = gi("Votre choix", 1)
+  c = gi("Votre choix (1, 2 ou 3)")
   if c == 1:
     p0 = gf("Prix de depart P0")
     p1 = gf("Prix de fin P1")
-    d1 = gf("Dividende detache D1", 0)
+    d1 = gf("Dividende detache D1 (0 si aucun)")
     pr = p1 / p0 - 1.0
     dy = d1 / p0
     tbl(["Mesure", "Valeur"], [
@@ -527,7 +504,7 @@ def decomposer_titre_et_frais():
     p1 = gf("Clean price fin P1")
     cc0 = gf("Coupon couru depart CC0")
     cc1 = gf("Coupon couru fin CC1")
-    c1 = gf("Coupon detache C1", 0)
+    c1 = gf("Coupon detache C1 (0 si aucun)")
     den = p0 + cc0
     cpr = (p1 - p0) / den
     ir = (cc1 + c1 - cc0) / den
@@ -551,17 +528,17 @@ def ratios_risque():
   print("\n--- RATIOS DE RISQUE ---")
   print("1. Sharpe / Information Ratio / TE")
   print("2. Jensen (alpha) et beta")
-  c = gi("Votre choix", 1)
+  c = gi("Votre choix (1 ou 2)")
   if c == 1:
     rp = gp("Perf. portefeuille Rp")
-    rf = gp_opt("Taux sans risque Rf")
-    sg = gp_opt("Volatilite portefeuille sigma_p")
+    rf = gpo("Taux sans risque Rf")
+    sg = gpo("Volatilite portefeuille sigma_p")
     if rf is not None and sg:
       print("Sharpe = (Rp-Rf)/sigma_p =", fn((rp - rf) / sg, 3))
     else:
       print("Sharpe : il manque Rf ou sigma_p.")
-    rb = gp_opt("Perf. benchmark Rb")
-    te = gp_opt("Tracking error TE")
+    rb = gpo("Perf. benchmark Rb")
+    te = gpo("Tracking error TE")
     if rb is not None and te:
       print("Exces de perf. (Rp-Rb) =", fp(rp - rb, 3))
       print("Information Ratio =", fn((rp - rb) / te, 3))
@@ -573,8 +550,9 @@ def ratios_risque():
     rp = gp("Perf. portefeuille Rp")
     rf = gp("Taux sans risque Rf")
     rm = gp("Perf. marche / benchmark Rm")
-    bt = gf_opt("Beta (EXE vide=calcul cov/var)")
-    if bt is None:
+    if gi("Beta connu ? 1=oui, 0=non (cov/var)") == 1:
+      bt = gf("Beta")
+    else:
       cv = gf("Covariance Rp,Rm (en decimal, ex: 0,004)")
       vr = gf("Variance Rm (en decimal, ex: 0,01)")
       bt = cv / vr if vr != 0 else 0
@@ -594,7 +572,7 @@ def formules_cours():
   print("6. Annualisation GIPS")
   print("7. Rappel : liste des formules")
   print("8. Perf. d'un sous-ensemble (rebasage)")
-  c = gi("Votre choix", 1)
+  c = gi("Votre choix (1 a 8)")
   if c == 1:
     i0t = gf("Indice I(0->t)")
     itT = gf("Indice I(t->T)")
@@ -610,9 +588,9 @@ def formules_cours():
     print("Perf. convertie =", fp((1 + rl) * (1 + rfx) - 1, 3))
   elif c == 3:
     print("Flux : 1=apport, -1=desinvestissement, 0=aucun")
-    fl = gi("Signe du flux", 1)
+    fl = gi("Signe du flux (1, -1 ou 0)")
     print("Perf. de la periode : 1=positive, -1=negative")
-    pf = gi("Signe de la perf.", 1)
+    pf = gi("Signe de la perf. (1 ou -1)")
     if fl == 0:
       print("Sans flux : MWR = TWR.")
     elif (fl == 1 and pf == 1) or (fl == -1 and pf == -1):
@@ -624,15 +602,11 @@ def formules_cours():
   elif c == 4:
     p0 = gf("Prix de depart P0")
     p1 = gf("Prix de fin P1")
-    d1 = gf("Dividende D1", 0)
+    d1 = gf("Dividende D1 (0 si aucun)")
     print("BHR = (P1+D1)/P0 - 1 =", fp((p1 + d1) / p0 - 1, 3))
-    print("Entrez les perfs (EXE vide apres derniere).")
-    rs = []
-    while True:
-      r = gp_opt("Perf. periode " + str(len(rs) + 1))
-      if r is None:
-        break
-      rs.append(r)
+    print("Entrez les perfs.")
+    np_ = gi("Nombre de periodes")
+    rs = [gp("Perf. periode " + str(i+1)) for i in range(np_)]
     if rs:
       print("Rlog cumulee = somme ln(1+R) =",
             fp(sum([math.log(1 + r) for r in rs]), 3))
@@ -641,19 +615,19 @@ def formules_cours():
       print("la perf. arith. ne l'est pas.")
   elif c == 5:
     print("Entrez chaque classe (W en %, R en %).")
-    print("Laissez le nom vide + EXE pour finir.")
+    nc = gi("Nombre de classes")
     noms, wp, rp, wb, rb = [], [], [], [], []
-    while True:
-      nm = input("Nom classe (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(nc):
+      nm = gnom("Nom classe")
       noms.append(nm[:5])
       wp.append(gp("  Poids Ptf Wp"))
       rp.append(gp("  Perf. Ptf Rp"))
-      wb.append(gp("  Poids Bmk Wb", 0))
-      rb.append(gp("  Perf. Bmk Rb", round(rp[-1] * 100.0, 2)))
-    if not noms:
-      return
+      w = gp("  Poids Bmk Wb (0 si absent)")
+      wb.append(w)
+      if w == 0:
+        rb.append(rp[-1])
+      else:
+        rb.append(gp("  Perf. Bmk Rb"))
     q1 = sum([wb[i] * rb[i] for i in range(len(noms))])
     q2 = sum([wp[i] * rb[i] for i in range(len(noms))])
     q3 = sum([wb[i] * rp[i] for i in range(len(noms))])
@@ -705,12 +679,10 @@ def formules_cours():
     print("les poids sur le sous-ensemble.")
     print("Entrez chaque classe du sous-ensemble")
     print("(W en % du portefeuille total, R en %).")
-    print("Nom vide + EXE pour finir.")
+    nc = gi("Nombre de classes")
     ws, rs = [], []
-    while True:
-      nm = input("Nom classe (EXE vide=fin): ").strip()
-      if nm == "":
-        break
+    for _ in range(nc):
+      gnom("Nom classe")
       ws.append(gp("  Poids W0"))
       rs.append(gp("  Perf. R"))
     if ws:
@@ -740,7 +712,7 @@ def main():
     print("8. Formules du cours (circularite,")
     print("   TWR vs MWR, BHR, log, Q1-Q4, GIPS)")
     print("0. Quitter")
-    c = gi("Votre choix", 0)
+    c = gi("Votre choix (0 a 8)")
     if c == 0:
       break
     elif c == 1:
@@ -761,5 +733,4 @@ def main():
       formules_cours()
     pause()
 
-if __name__ == "__main__":
-  main()
+main()
