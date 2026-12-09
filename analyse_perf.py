@@ -593,6 +593,7 @@ def formules_cours():
   print("5. Portefeuilles notionnels Q1-Q4")
   print("6. Annualisation GIPS")
   print("7. Rappel : liste des formules")
+  print("8. Perf. d'un sous-ensemble (rebasage)")
   c = gi("Votre choix", 1)
   if c == 1:
     i0t = gf("Indice I(0->t)")
@@ -690,6 +691,34 @@ def formules_cours():
     print("Selec = wb(Rp-Rb) | Inter = (wp-wb)(Rp-Rb)")
     print("Sharpe = (Rp-Rf)/sigma | IR = (Rp-Rb)/TE")
     print("Jensen : alpha = Rp-[Rf+beta(Rm-Rf)]")
+    print("Wj = Vj/Vtot | somme des W = 1 a une date")
+    print("Les poids s'additionnent a une date,")
+    print("pas dans le temps.")
+    print("Pas de contribution calculable pour le TRI.")
+    print("Dividende : flux externe pour l'action,")
+    print("interne pour le portefeuille. Frais :")
+    print("flux interne en brut, externe en net.")
+    print("Ecart geometrique : invariant au change,")
+    print("chainable dans le temps.")
+  elif c == 8:
+    print("Perf. d'un sous-ensemble : on rebase")
+    print("les poids sur le sous-ensemble.")
+    print("Entrez chaque classe du sous-ensemble")
+    print("(W en % du portefeuille total, R en %).")
+    print("Nom vide + EXE pour finir.")
+    ws, rs = [], []
+    while True:
+      nm = input("Nom classe (EXE vide=fin): ").strip()
+      if nm == "":
+        break
+      ws.append(gp("  Poids W0"))
+      rs.append(gp("  Perf. R"))
+    if ws:
+      sw = sum(ws)
+      print("Somme des poids du sous-ensemble =",
+            fp(sw, 3))
+      print("R sous-ensemble = SOMMEPROD(W;R)/SOMME(W) =",
+            fp(sum([ws[i] * rs[i] for i in range(len(ws))]) / sw, 3))
 
 def main():
   while True:

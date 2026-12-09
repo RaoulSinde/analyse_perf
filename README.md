@@ -27,7 +27,7 @@ Demander au professeur avant l'examen si le mode examen est exigé.
 | 5. Perf. hedgée | Couverture de change : forward, taux d'intérêt, cross-currency basis |
 | 6. Titres & frais | Action (PR / DY / TR), obligation (CPR / IR / TR), frais brut ↔ net |
 | 7. Ratios de risque | Sharpe, Information Ratio, tracking error, alpha de Jensen, bêta |
-| 8. Formules du cours | Circularité d'indice, inversion de change, règle TWR vs MWR, BHR et performance log, portefeuilles notionnels Q1-Q4, annualisation GIPS, rappel de toutes les formules |
+| 8. Formules du cours | Circularité d'indice, inversion de change, règle TWR vs MWR, BHR et performance log, portefeuilles notionnels Q1-Q4, annualisation GIPS, rappel de toutes les formules, performance d'un sous-ensemble (rebasage des poids) |
 
 ## Conventions de saisie
 
@@ -65,4 +65,6 @@ Sur les exercices du cours (photos) :
   (+7,10 % pour +5 % local et +2 % de change), règle TWR vs MWR, BHR
   (+8 % pour P0 = 100, P1 = 105, D1 = 3), Q1-Q4 Brinson (Q1 = 18,93 %,
   Q2 = 18,80 %, Q3 = 20,13 %, Q4 = 20,00 %, total +1,07 % sur la
-  période 1), refus GIPS d'annualiser sous un an.
+  période 1), refus GIPS d'annualiser sous un an, performance d'un
+  sous-ensemble par rebasage des poids (ex. Obligations + Actions
+  période 1 : +20,43 %).
