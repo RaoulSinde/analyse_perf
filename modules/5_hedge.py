@@ -74,13 +74,20 @@ def fp(x, d=2):
 def fn(x, d=4):
   return ("{:." + str(d) + "f}").format(x)
 
+def pad(s, w):
+  # MicroPython n'a pas str.ljust : on complete a la main.
+  s = str(s)
+  while len(s) < w:
+    s = s + " "
+  return s
+
 def tbl(hdr, rows):
   w = [max(len(str(h)), max([len(str(r[i])) for r in rows] + [0])) for i, h in enumerate(hdr)]
-  ln = " ".join([str(h).ljust(w[i]) for i, h in enumerate(hdr)])
+  ln = " ".join([pad(h, w[i]) for i, h in enumerate(hdr)])
   print(ln)
   print("-" * min(len(ln), 40))
   for r in rows:
-    print(" ".join([str(r[i]).ljust(w[i]) for i, h in enumerate(hdr)]))
+    print(" ".join([pad(r[i], w[i]) for i, h in enumerate(hdr)]))
 
 def cum(lst):
   c = 1.0
