@@ -16,6 +16,27 @@ l'activation efface les scripts Python, y compris celui-ci. Dans ce cas
 le programme sert à réviser et à s'entraîner ce soir, pas en salle.
 Demander au professeur avant l'examen si le mode examen est exigé.
 
+## Scripts par module (dossier `modules/`)
+
+Le même code existe aussi découpé en 8 scripts indépendants, un par
+menu — chacun contient ses propres fonctions utilitaires et ne dépend
+d'aucun autre fichier. Sur la NumWorks, injecter seulement le(s)
+script(s) utile(s) : plus rapide à ouvrir que le fichier complet.
+
+| Fichier | Contenu |
+| --- | --- |
+| `modules/1_valeurs_change.py` | Valeurs, change & perfs |
+| `modules/2_fonds_flux.py` | Fonds avec flux (TWR, Dietz, TRI) |
+| `modules/3_portefeuille_brinson.py` | Portefeuille & attribution Brinson |
+| `modules/4_chainage_grap.py` | Chaînage multi-périodes (GRAP) |
+| `modules/5_hedge.py` | Performance hedgée |
+| `modules/6_titres_frais.py` | Titres & frais |
+| `modules/7_ratios_risque.py` | Ratios de risque |
+| `modules/8_formules_cours.py` | Formules du cours |
+
+Après chaque calcul, le script propose « Nouveau calcul ? 1=oui,
+0=quitter ».
+
 ## Quel menu pour quel exercice
 
 | Menu | À utiliser pour |
